@@ -1,13 +1,14 @@
 import './styles.css';
-const $ = id => document.getElementById(id);
-let heads=0,tails=0,last='',streak=0,spin;
-/** @param {'empty'|'data'|'error'} state */
-function showState(state){for(const el of document.querySelectorAll('[data-state]'))el.classList.toggle('is-visible',el.dataset.state===state)}
-showState('empty');
-const coin=document.querySelector('.coin');
-function repaint(){coin.style.backgroundColor=getComputedStyle(document.documentElement).getPropertyValue(last==='Tails'?'--brand-pink-red':'--brand-orange')}
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',repaint);new MutationObserver(repaint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});repaint();
-/** @param {number} n */
-function flip(n){try{const bits=crypto.getRandomValues(new Uint8Array(n));for(const b of bits){const side=(b&1)?'Heads':'Tails';side==='Heads'?heads++:tails++;streak=last===side?streak+1:1;last=side} $('outcome').textContent=last+'!';$('score').textContent=`Heads ${heads}  /  Tails ${tails}`;$('run').textContent=`${heads+tails} flips · ${streak} ${last.toLowerCase()} in a row`;showState('data');repaint();spin?.cancel();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)spin=coin.animate([{transform:'rotate(-12deg) rotateY(0deg)'},{transform:'translateY(-8%) rotate(8deg) rotateY(160deg)',offset:0.45},{transform:'rotate(-12deg) rotateY(360deg)'}],{duration:430,easing:'ease-out'})}catch{showState('error');$('score').textContent='Could not flip. Give it another spin.'}}
-$('flip').addEventListener('click',()=>flip(1));$('batch').addEventListener('click',()=>flip(10));$('reset').addEventListener('click',()=>{heads=tails=streak=0;last='';spin?.cancel();showState('empty');$('score').textContent='One coin. Two sides. Your move.';$('run').textContent='';repaint()});
-// Coin outcomes are local simulations, not FDC3 instruments or portfolio entities.
+/** @param {string} id @returns {HTMLElement} */
+const el=id=>document.getElementById(id);
+/** @param {'loading'|'empty'|'error'|'data'} state */
+function showState(state){document.querySelectorAll('.state').forEach(p=>p.classList.toggle('is-visible',p.dataset.state===state));}
+showState('loading');
+let h=0,t=0,history=[];
+function draw(){const n=h+t,last=history.at(-1);el('heads').textContent=String(h);el('tails').textContent=String(t);el('total').textContent=`${n} ${n===1?'FLIP':'FLIPS'}`;el('face').textContent=last||'H';el('coin').setAttribute('aria-label',`Coin showing ${last==='T'?'tails':'heads'}`);el('outcome').textContent=n?(last==='H'?'Heads':'Tails'):'Ready to flip';el('ratio').style.width=`${n?100*h/n:0}%`;el('split').textContent=n?`${Math.round(100*h/n)}% heads · ${100-Math.round(100*h/n)}% tails`:'Flip to see your split';el('history').replaceChildren(...Array.from({length:8},(_,i)=>{const s=document.createElement('span');s.textContent=history[i]||'·';s.className=history[i]||'';return s;}));el('reset').disabled=!n;}
+/** @param {number} count */
+function flip(count){try{const bits=crypto.getRandomValues(new Uint8Array(count));for(const bit of bits){const heads=bit%2===0;heads?h++:t++;history.push(heads?'H':'T');}history=history.slice(-8);showState('data');draw();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)el('coin').animate([{transform:'rotateY(0)'},{transform:'rotateY(360deg)'}],{duration:420,easing:'ease-out'});el('announce').textContent=`${el('outcome').textContent}. Session: ${h} heads and ${t} tails.`;}catch{showState('error');}}
+el('flip').addEventListener('click',()=>flip(1));el('batch').addEventListener('click',()=>flip(10));el('begin').addEventListener('click',()=>flip(1));el('retry').addEventListener('click',()=>flip(1));el('reset').addEventListener('click',()=>{h=t=0;history=[];draw();el('announce').textContent='Session reset.';el('flip').focus();});
+function theme(){draw();}matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+// This local probability experiment has no instrument, contact, or portfolio context.
+draw();showState('data');
